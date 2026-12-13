@@ -10,10 +10,18 @@ import (
 
 const configDir = "/etc/simblob"
 const defaultProfileName = "default"
+const defaultExpiryOffset uint = 7 * 24 * 60 * 60 // 7 days
 
 type Config struct {
-	FSRoot string `json:"fsRoot"`
-	DBPath string `json:"dbPath"`
+	FSRoot              string `json:"fsRoot"`
+	DBPath              string `json:"dbPath"`
+	DefaultExpiryOffset uint   `json:"defaultExpiryOffset"`
+}
+
+type configFile struct {
+	FSRoot              string `json:"fsRoot"`
+	DBPath              string `json:"dbPath"`
+	DefaultExpiryOffset *uint  `json:"defaultExpiryOffset"`
 }
 
 func ensureDefaultProfile() (err error) {
@@ -27,8 +35,9 @@ func ensureDefaultProfile() (err error) {
 		return err
 	}
 	cfg := Config{
-		FSRoot: "~/.simblob/store",
-		DBPath: "~/.simblob/simblob.db",
+		FSRoot:              "~/.simblob/store",
+		DBPath:              "~/.simblob/simblob.db",
+		DefaultExpiryOffset: defaultExpiryOffset,
 	}
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
@@ -66,8 +75,16 @@ func LoadConfig(profile string) (cfg Config, path string, err error) {
 	if err != nil {
 		return cfg, path, fmt.Errorf("reading profile %s: %w", path, err)
 	}
-	if err = json.Unmarshal(data, &cfg); err != nil {
+	var file configFile
+	if err = json.Unmarshal(data, &file); err != nil {
 		return cfg, path, fmt.Errorf("parsing profile %s: %w", path, err)
+	}
+	cfg.FSRoot = file.FSRoot
+	cfg.DBPath = file.DBPath
+	if file.DefaultExpiryOffset == nil {
+		cfg.DefaultExpiryOffset = defaultExpiryOffset
+	} else {
+		cfg.DefaultExpiryOffset = *file.DefaultExpiryOffset
 	}
 	if cfg.FSRoot, err = expandPath(cfg.FSRoot); err != nil {
 		return cfg, path, fmt.Errorf("fsRoot: %w", err)

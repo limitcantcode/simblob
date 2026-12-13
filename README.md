@@ -17,6 +17,7 @@
   - [download](#download)
   - [search](#search)
   - [cleanup](#cleanup)
+  - [promote](#promote)
   - [Filters](#filters)
 - [Building](#building)
   - [Other platforms](#other-platforms)
@@ -33,7 +34,8 @@ Profiles/configuration is stored under `/etc/simblob`. Running for the first tim
 ```json
 {
   "fsRoot": "~/.simblob/store",
-  "dbPath": "~/.simblob/simblob.db"
+  "dbPath": "~/.simblob/simblob.db",
+  "defaultExpiryOffset": 604800
 }
 ```
 
@@ -41,6 +43,7 @@ This is all the options available for configuration. You can copy this as a temp
 
 - `fsRoot` - Root directory for blob data
 - `dbPath` - Filepath to a SQLite database
+- `defaultExpiryOffset` - Seconds added to `CreatedTimestamp` to set `ExpiryTimestamp` on upload. `604800` is 7 days. Omit the field to use that default. `0` sets expiry equal to the creation time.
 
 You may need to initially create the config directory, even if you intend to store your configs elsewhere. If encountering issues automatically generating the config store, run the following:
 ```bash
@@ -51,7 +54,7 @@ sudo chown "$USER" /etc/simblob
 # CLI
 
 ```text
-simblob [--profile name|path] <upload|delete|download|search|cleanup> [options]
+simblob [--profile name|path] <upload|delete|download|search|cleanup|promote> [options]
 ```
 
 Examples:
@@ -72,10 +75,10 @@ Deletes, downloads, and uploads that would overwrite ask for `Y` unless `--force
 ## upload
 
 ```text
-simblob upload --target path --name label [--force]
+simblob upload --target path --name label [--force] [--no-expire]
 ```
 
-Copies `path` into the store and inserts a row. `--force` overwrites an existing blob with the same hash.
+Copies `path` into the store and inserts a row. `--force` overwrites an existing blob with the same hash. Expiry is `CreatedTimestamp` plus the profile `defaultExpiryOffset`. `--no-expire` stores `ExpiryTimestamp` as `0`.
 
 ## delete
 
@@ -112,9 +115,17 @@ simblob cleanup [--deactivate-expired] [--remove-untracked] [--remove-orphans] [
 - `--remove-orphans` deletes database rows whose blob directory is missing
 - `--hard-delete-inactive` removes inactive rows and their directories
 
+## promote
+
+```text
+simblob promote [filters] [--force]
+```
+
+Sets `ExpiryTimestamp` to `0` on matching rows so they do not expire.
+
 ## Filters
 
-Used by `delete`, `download`, and `search`. Repeat `--hash` and `--name` to match any of the given values. Other fields narrow the match.
+Used by `delete`, `download`, `search`, and `promote`. Repeat `--hash` and `--name` to match any of the given values. Other fields narrow the match.
 
 ```text
 --hash hex            SHA-256, repeatable

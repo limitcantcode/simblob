@@ -8,7 +8,7 @@ import (
 	fs "github.com/limitcantcode/simblob/fs"
 )
 
-func Upload(targetPath string, name string, forceOverwrite bool, storePath string, dbPath string) (err error) {
+func Upload(targetPath string, name string, forceOverwrite bool, noExpire bool, expiryOffset uint, storePath string, dbPath string) (err error) {
 	log.Printf("Beginning upload")
 	var timestamp = uint(time.Now().UTC().Unix())
 
@@ -86,13 +86,20 @@ func Upload(targetPath string, name string, forceOverwrite bool, storePath strin
 		}
 		log.Printf("Removed %d clashing entries", len(duplicateHashRows))
 	}
+	var expiry uint
+	if noExpire {
+		log.Printf("Expiry disabled for this upload")
+	} else {
+		expiry = timestamp + expiryOffset
+		log.Printf("Expiry set to %s (%d seconds after creation)", formatTimestamp(expiry), expiryOffset)
+	}
 	newDBRow := blobdb.DbSchema{
 		Hash:                  targetHash,
 		Name:                  name,
 		Size:                  totalSize,
 		CreatedTimestamp:      timestamp,
 		LastAccessedTimestamp: timestamp,
-		ExpiryTimestamp:       0,
+		ExpiryTimestamp:       expiry,
 		IsActive:              true,
 	}
 	log.Printf("Inserting row for new entry: %#v", newDBRow)

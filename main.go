@@ -34,7 +34,7 @@ func run(args []string) error {
 	case "help", "-h", "--help":
 		fmt.Fprint(os.Stdout, usageText)
 		return nil
-	case "upload", "delete", "download", "search", "cleanup":
+	case "upload", "delete", "download", "search", "cleanup", "promote":
 	default:
 		fmt.Fprint(os.Stderr, usageText)
 		return fmt.Errorf("unknown subcommand %q", rest[0])
@@ -57,8 +57,10 @@ func run(args []string) error {
 		return cmdDownload(rest[1:], cfg)
 	case "search":
 		return cmdSearch(rest[1:], cfg)
-	default:
+	case "cleanup":
 		return cmdCleanup(rest[1:], cfg)
+	default:
+		return cmdPromote(rest[1:], cfg)
 	}
 }
 
@@ -92,17 +94,19 @@ const usageText = `simblob [--profile name|path] <command> [options]
 
 A tool for managing a blobs via a filesystem and database. NOT DESIGNED FOR CONCURRENT OPERATIONS!
 
-Profiles are JSON files with "fsRoot" and "dbPath". Paths may be absolute, relative, or start with ~/.
+Profiles are JSON files with "fsRoot", "dbPath", and "defaultExpiryOffset" (seconds; default 604800, 7 days).
+Paths may be absolute, relative, or start with ~/.
 A bare name loads /etc/simblob/<name>.json. The default profile is /etc/simblob/default.json, created on first run.
 
 Commands:
-  upload     --target path --name label [--force]
+  upload     --target path --name label [--force] [--no-expire]
   delete     [filters] [--hard] [--wipe-all] [--force]
   download   [filters] [--dest path] [--unpack] [--all] [--force]
   search     [filters]
   cleanup    [--deactivate-expired] [--remove-untracked] [--remove-orphans] [--hard-delete-inactive] [--force]
+  promote    [filters] [--force]
 
-Filters (delete, download, search):
+Filters (delete, download, search, promote):
   --hash hex          repeatable
   --name string       repeatable
   --min-size n        --max-size n
@@ -249,13 +253,14 @@ func cmdUpload(args []string, cfg Config) error {
 	target := fs.String("target", "", "file or directory to upload")
 	name := fs.String("name", "", "name stored with the blob")
 	force := fs.Bool("force", false, "overwrite clashing hashes without asking")
+	noExpire := fs.Bool("no-expire", false, "store ExpiryTimestamp as 0")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *target == "" || *name == "" {
 		return fmt.Errorf("upload requires --target and --name")
 	}
-	return Upload(*target, *name, *force, cfg.FSRoot, cfg.DBPath)
+	return Upload(*target, *name, *force, *noExpire, cfg.DefaultExpiryOffset, cfg.FSRoot, cfg.DBPath)
 }
 
 func cmdDelete(args []string, cfg Config) error {
@@ -315,4 +320,18 @@ func cmdCleanup(args []string, cfg Config) error {
 		return err
 	}
 	return Cleanup(*deactivate, *untracked, *orphans, *inactive, *force, cfg.FSRoot, cfg.DBPath)
+}
+
+func cmdPromote(args []string, cfg Config) error {
+	fs := newCmd("promote")
+	filters := addFilterFlags(fs)
+	force := fs.Bool("force", false, "skip confirmation")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	filter, err := filters.toFilter()
+	if err != nil {
+		return err
+	}
+	return Promote(filter, *force, cfg.DBPath)
 }
