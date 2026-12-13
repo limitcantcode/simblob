@@ -1,0 +1,5 @@
+/build/
+/simblob
+*.exe
+*.db
+*.db-journal
