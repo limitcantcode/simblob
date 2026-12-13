@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	blobdb "github.com/limitcantcode/simblob/db"
 	fs "github.com/limitcantcode/simblob/fs"
@@ -62,6 +63,7 @@ func Download(filter blobdb.DbFilter, dest string, unpack bool, downloadAll bool
 		return err
 	}
 
+	accessed := uint(time.Now().UTC().Unix())
 	for _, row := range rows {
 		src := fs.GetBlobDirPathFromHash(row.Hash, storePath, false)
 		exists, err := fs.IsDir(src)
@@ -82,6 +84,11 @@ func Download(filter blobdb.DbFilter, dest string, unpack bool, downloadAll bool
 		if err = fs.Copy(src, target); err != nil {
 			return err
 		}
+		hashFilter := blobdb.DbFilter{Hashes: &[][]byte{row.Hash}}
+		if err = db.Update(blobdb.DbUpdateSchema{LastAccessedTimestamp: &accessed}, hashFilter); err != nil {
+			return err
+		}
+		log.Printf("Updated last accessed time for %x", row.Hash)
 	}
 	log.Printf("Downloaded %d blob(s) to %s", len(rows), dest)
 	return nil
