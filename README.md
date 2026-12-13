@@ -30,7 +30,7 @@ Files are copied into hash-named, partitioned directories and recorded in the da
 
 # Configuring
 
-Profiles/configuration is stored under `/etc/simblob`. Running for the first time creates `/etc/simblob/default.json` with the following contents:
+Profiles are stored under `$XDG_CONFIG_HOME/simblob`. When `XDG_CONFIG_HOME` is unset, that is `~/.config/simblob`. The first run creates that directory and `default.json`:
 ```json
 {
   "fsRoot": "~/.simblob/store",
@@ -44,12 +44,6 @@ This is all the options available for configuration. You can copy this as a temp
 - `fsRoot` - Root directory for blob data
 - `dbPath` - Filepath to a SQLite database
 - `defaultExpiryOffset` - Seconds added to `CreatedTimestamp` to set `ExpiryTimestamp` on upload. `604800` is 7 days. Omit the field to use that default. `0` sets expiry equal to the creation time.
-
-You may need to initially create the config directory, even if you intend to store your configs elsewhere. If encountering issues automatically generating the config store, run the following:
-```bash
-sudo mkdir -p /etc/simblob
-sudo chown "$USER" /etc/simblob
-```
 
 # CLI
 
@@ -66,8 +60,8 @@ simblob --profile default download --name example --dest ./out
 
 `--profile` goes before the subcommand.
 
-- Omitted, or `default`: `/etc/simblob/default.json`
-- A bare name such as `personal`: `/etc/simblob/personal.json`
+- Omitted, or `default`: `$XDG_CONFIG_HOME/simblob/default.json` (`~/.config/simblob/default.json` when unset)
+- A bare name such as `personal`: `$XDG_CONFIG_HOME/simblob/personal.json`
 - A path (`./local.json`, `/abs/profile.json`, `~/profile.json`): that file
 
 Deletes, downloads, and uploads that would overwrite ask for `Y` unless `--force` is set.

@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-const configDir = "/etc/simblob"
 const defaultProfileName = "default"
 const defaultExpiryOffset uint = 7 * 24 * 60 * 60 // 7 days
 
@@ -24,11 +23,26 @@ type configFile struct {
 	DefaultExpiryOffset *uint  `json:"defaultExpiryOffset"`
 }
 
+func configDir() (string, error) {
+	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
+		return filepath.Join(dir, "simblob"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".config", "simblob"), nil
+}
+
 func ensureDefaultProfile() (err error) {
-	if err = os.MkdirAll(configDir, 0755); err != nil {
+	dir, err := configDir()
+	if err != nil {
 		return err
 	}
-	path := filepath.Join(configDir, defaultProfileName+".json")
+	if err = os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, defaultProfileName+".json")
 	if _, err = os.Stat(path); err == nil {
 		return nil
 	} else if !os.IsNotExist(err) {
@@ -48,10 +62,14 @@ func ensureDefaultProfile() (err error) {
 }
 
 // profile is empty for the default file, a bare name such as "personal"
-// (/etc/simblob/personal.json), or a relative or absolute path.
+// ($XDG_CONFIG_HOME/simblob/personal.json), or a relative or absolute path.
 func resolveProfilePath(profile string) (string, error) {
+	dir, err := configDir()
+	if err != nil {
+		return "", err
+	}
 	if profile == "" || profile == defaultProfileName {
-		return filepath.Join(configDir, defaultProfileName+".json"), nil
+		return filepath.Join(dir, defaultProfileName+".json"), nil
 	}
 	if profile == "~" || strings.HasPrefix(profile, "~/") || strings.Contains(profile, "/") || strings.HasPrefix(profile, ".") {
 		return expandPath(profile)
@@ -60,7 +78,7 @@ func resolveProfilePath(profile string) (string, error) {
 	if name == "" || strings.Contains(name, ".") {
 		return "", fmt.Errorf("invalid profile name %q", profile)
 	}
-	return filepath.Join(configDir, name+".json"), nil
+	return filepath.Join(dir, name+".json"), nil
 }
 
 func LoadConfig(profile string) (cfg Config, path string, err error) {

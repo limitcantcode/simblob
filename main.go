@@ -96,7 +96,8 @@ A tool for managing a blobs via a filesystem and database. NOT DESIGNED FOR CONC
 
 Profiles are JSON files with "fsRoot", "dbPath", and "defaultExpiryOffset" (seconds; default 604800, 7 days).
 Paths may be absolute, relative, or start with ~/.
-A bare name loads /etc/simblob/<name>.json. The default profile is /etc/simblob/default.json, created on first run.
+A bare name loads $XDG_CONFIG_HOME/simblob/<name>.json, or ~/.config/simblob/<name>.json when XDG_CONFIG_HOME is unset.
+The default profile is default.json in that directory, created on first run.
 
 Commands:
   upload     --target path --name label [--force] [--no-expire]
